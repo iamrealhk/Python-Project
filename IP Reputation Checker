@@ -1,0 +1,72 @@
+import requests
+import pandas as pd
+from datetime import datetime, timezone
+
+# ==============================
+# CONFIGURATION
+# ==============================
+API_KEY = "8e2d761992c9f363bb1b10c53be13f5df072bc2895f19e7e0668fd794e9a77acb6180e9c024ac971"
+API_URL = "https://api.abuseipdb.com/api/v2/check"
+
+HEADERS = {
+    "Accept": "application/json",
+    "Key": API_KEY
+}
+
+# List of IPs to check
+IP_LIST = [
+    "8.8.8.8",
+    "1.1.1.1",
+    "185.220.101.1"
+]
+
+# ==============================
+# FUNCTION TO CHECK IP REPUTATION
+# ==============================
+def check_ip_reputation(ip):
+    params = {
+        "ipAddress": ip,
+        "maxAgeInDays": 90
+    }
+
+    response = requests.get(API_URL, headers=HEADERS, params=params)
+
+    if response.status_code != 200:
+        return {
+            "IP Address": ip,
+            "Status": "Error",
+            "Details": response.text
+        }
+
+    data = response.json()["data"]
+
+    return {
+        "IP Address": ip,
+        "Abuse Confidence Score": data["abuseConfidenceScore"],
+        "Country": data["countryCode"],
+        "ISP": data["isp"],
+        "Domain": data["domain"],
+        "Usage Type": data["usageType"],
+        "Total Reports": data["totalReports"],
+        "Last Reported": data["lastReportedAt"],
+        "Checked At": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    }
+
+# ==============================
+# MAIN LOGIC
+# ==============================
+results = []
+
+for ip in IP_LIST:
+    print(f"Checking reputation for {ip}")
+    results.append(check_ip_reputation(ip))
+
+# Convert to DataFrame
+df = pd.DataFrame(results)
+
+# Write to Excel (separate sheet)
+output_file = "IP_Reputation_Report.xlsx"
+with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+    df.to_excel(writer, sheet_name="IP_Reputation", index=False)
+
+print(f"\nReputation report saved as {output_file}")
